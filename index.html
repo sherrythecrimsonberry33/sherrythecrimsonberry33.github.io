@@ -234,6 +234,8 @@
   .stats { margin-top: 0.875rem; display: flex; flex-wrap: wrap; gap: 0.375rem 1.5rem; font-size: 0.875rem; color: var(--ink-3); }
   .stats b { margin-right: 0.25rem; font-variant-numeric: tabular-nums; }
   .stack { margin-top: 0.75rem; font-size: 0.8125rem; color: var(--ink-3); }
+  .row-links { margin-top: 0.875rem; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .row-links .chip { min-height: 2.125rem; font-size: 0.8125rem; }
 
   /* Background */
   .kv { display: grid; }
@@ -343,8 +345,9 @@
             <h3><a href="https://riftyn.com" target="_blank" rel="noopener">Riftyn</a></h3>
             <span class="meta">Jan 2025 – Present</span>
           </div>
-          <p class="role">Co-founder and AI engineer · Calgary</p>
+          <p class="role">Co-founder and software engineer · Calgary</p>
           <p class="body">AI compliance tooling for construction permitting. Agents check each submission and hand reviewers structured, cited findings. Reviewers keep the final decision.</p>
+          <p class="body">In the pilot, manual review effort fell <b>30 to 40%</b> for the review team, net of the time spent checking the tool’s output.</p>
           <div class="feature-actions">
             <button class="chip" id="playground-open" type="button" aria-haspopup="dialog">
               <svg class="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M10 6h2.5a2 2 0 0 1 2 2v7"/></svg>
@@ -362,26 +365,27 @@
             </div>
             <div class="pillar">
               <h4>Pipeline</h4>
-              <p>Retrieval over PostgreSQL and pgvector, vision-language extraction from PDFs, and an on-demand document pipeline on AWS.</p>
+              <p>Retrieval over PostgreSQL and pgvector, vision-language extraction from PDFs, and an on-demand document pipeline, tested on AWS (EC2, S3).</p>
             </div>
           </div>
         </article>
 
         <ul class="rows">
           <li>
+            <div class="row-head"><h3><a href="https://eurotecks.com" target="_blank" rel="noopener">Eurotecks</a></h3><span class="meta">Jan 2024 – Sep 2026</span></div>
+            <p class="role">Software and cloud engineer · Remote</p>
+            <p class="body">Traced a production slowdown to automated scraping, added rate limiting and TLS (API throughput up <b>25%</b>), and built monitoring across three services that cut outage detection time <b>40%</b>. Also built client management, inventory audit and metrics tools on Django REST.</p>
+          </li>
+          <li>
             <div class="row-head"><h3>IP Factory, ChiselWare</h3><span class="meta">Sep 2025 – Apr 2026</span></div>
             <p class="role">Engineering lead · with Rocksavage Technology and the University of Calgary</p>
             <p class="body">Led a <b>6-person</b> team building a platform that lets defence and other mission-critical programs license verified hardware IP (written in Chisel, shipped as Verilog and SystemVerilog) instead of rebuilding it. Built the verification pipeline that checks each generated configuration against its specification, with provenance tracking and three-tier access control, cutting validation cycles <b>50%</b>. Presented results at three sponsor milestone reviews.</p>
+            <p class="body">Built the standalone Linux build service behind the platform: builds run on Azure VM workers behind a FIFO job queue, with a Redis cache that returns identical builds instead of rebuilding them. Documented the platform in system, Azure deployment, sequence and entity diagrams, and recorded design decisions with their trade-offs, such as a modular FastAPI monolith over microservices and Key Vault secrets on AKS. Set up Terraform for the sponsor handoff.</p>
           </li>
           <li>
             <div class="row-head"><h3>OGDCL</h3><span class="meta">Jul 2024 – Jan 2025</span></div>
             <p class="role">Data and machine learning engineering intern · Remote</p>
             <p class="body">Built streaming anomaly detection on equipment telemetry that flags <b>15+</b> deviations a week for engineers, and Python and Spark ETL with validation and deduplication for an Oracle to SAP migration, <b>25%</b> faster.</p>
-          </li>
-          <li>
-            <div class="row-head"><h3><a href="https://eurotecks.com" target="_blank" rel="noopener">Eurotecks</a></h3><span class="meta">Jan 2024 – Present</span></div>
-            <p class="role">Software and cloud engineer · Remote</p>
-            <p class="body">Traced a production slowdown to automated scraping, added rate limiting and TLS, and built monitoring across three services that cut outage detection time <b>80%</b>. Also built client management, inventory audit and metrics tools on Django REST.</p>
           </li>
           <li>
             <div class="row-head"><h3>Engineering for Kids</h3><span class="meta">2022 – 2024</span></div>
@@ -403,11 +407,18 @@
           <button class="filter" type="button" data-f="ai" aria-pressed="false">AI and data</button>
           <button class="filter" type="button" data-f="systems" aria-pressed="false">Systems</button>
           <button class="filter" type="button" data-f="hardware" aria-pressed="false">Hardware</button>
-          <span class="count meta" id="count" aria-live="polite">8 projects</span>
+          <span class="count meta" id="count" aria-live="polite">11 projects</span>
         </div>
         <ul class="rows" id="grid">
+          <li data-cat="ai systems">
+            <div class="row-head"><h3>Grafton Ops Bot</h3><span class="meta">Automation · Nov 2026</span></div>
+            <p class="body">A Telegram bot for a hospitality group. Staff photograph a supplier invoice, an LLM reads it into strict JSON, and code decides whether it is filed, held or rejected after checking line math, GST, vendor and duplicates. Managers ask plain-English questions that run through 12 fixed queries, so the AI writes no SQL. The AI gets a read-only database role with a 5 second timeout, and every step lands in an audit log.</p>
+            <div class="stats"><span><b>9</b>workflows</span><span><b>12</b>fixed queries</span><span><b>30/30</b>test scenarios pass</span></div>
+            <p class="stack">n8n · Telegram Bot API · PostgreSQL · OpenAI API</p>
+            <div class="row-links"><a class="chip" href="https://sherrythecrimsonberry33.github.io/n8n-telegram-demo/" target="_blank" rel="noopener">Live demo <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div>
+          </li>
           <li data-cat="ai">
-            <div class="row-head"><h3>Alberta Oil and Gas Value Map</h3><span class="meta">Databricks hackathon · Oct 2026</span></div>
+            <div class="row-head"><h3>Alberta Oil and Gas Value Map</h3><span class="meta">Databricks hackathon · Special Mention · Oct 2026</span></div>
             <p class="body">Turned 13M+ public production records into a municipal valuation of Alberta oil and gas. Audited the data first, chose the prediction target with a leave-one-out test, and validated a neighbour model with spatial block cross-validation so neighbouring cells could not leak. Cells with too few observed neighbours were left unfilled, and every estimate is mapped with its confidence.</p>
             <div class="stats"><span><b>13M+</b>records</span><span><b>ρ 0.78</b>target selection</span><span><b>0.68 vs 0.90</b>error vs regional baseline, 148 held-out blocks</span></div>
             <p class="stack">Databricks · Spark SQL · H3 · Python</p>
@@ -416,6 +427,7 @@
             <div class="row-head"><h3>Epidemic Forecasting with Calibrated Uncertainty</h3><span class="meta">Machine learning</span></div>
             <p class="body">A residual recurrent model with temporal attention and Monte Carlo dropout that produces 90-day forecasts with uncertainty bands across 51 countries.</p>
             <p class="stack">PyTorch · NumPy · Time series</p>
+            <div class="row-links"><a class="chip" href="https://covid-sir.netlify.app" target="_blank" rel="noopener">Live app <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div>
           </li>
           <li data-cat="ai">
             <div class="row-head"><h3>Musify</h3><span class="meta">Product · 2025</span></div>
@@ -428,7 +440,7 @@
             <p class="stack">scikit-learn · Shapely · Python</p>
           </li>
           <li data-cat="systems">
-            <div class="row-head"><h3>AWS Lambda Performance Study</h3><span class="meta">Performance evaluation · Winter 2026</span></div>
+            <div class="row-head"><h3>AWS Lambda Performance Study</h3><span class="meta">Performance evaluation · Course project · Winter 2026</span></div>
             <p class="body">A reproducible study built around three research questions. Load-tested from 1 to 200 concurrent users, separated cold starts and throttling from true saturation, and reported P50, P95 and P99 latency with 95% confidence intervals over repeated trials.</p>
             <p class="stack">AWS Lambda · Python · k6 · CloudWatch</p>
           </li>
@@ -439,9 +451,21 @@
           </li>
           <li data-cat="systems">
             <div class="row-head"><h3>AegisCare</h3><span class="meta">Requirements engineering · 2026</span></div>
-            <p class="body">A healthcare coordination system for elderly patients. Elicited 27 requirements from 9 stakeholder groups, modelled 7 use cases, defined role-based access to health data under PIPEDA, and owned the architecture.</p>
+            <p class="body">A healthcare coordination system for elderly patients. Elicited 27 requirements from 9 stakeholder groups, modelled 7 use cases, defined role-based access to health data under PIPEDA, and owned the architecture. Wrote the requirements, PlantUML use cases and a traceability matrix, and documented the design decisions in the term project report.</p>
             <div class="stats"><span><b>47</b>test cases</span><span><b>29/29</b>stories shipped</span></div>
             <p class="stack">Django REST · React · PlantUML · Jira</p>
+            <div class="row-links"><a class="chip" href="https://drive.google.com/file/d/17gxUIMU3LwDtMp7X-_v0xj5wvkriiumP/view?usp=sharing" target="_blank" rel="noopener">Term project report (PDF) <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div>
+          </li>
+          <li data-cat="systems">
+            <div class="row-head"><h3>AcmePlex Cinema Reservation System</h3><span class="meta">Software design · 2025</span></div>
+            <p class="body">Seat booking, ticketing and payments for a cinema, in Java. Modelled first with use-case, class, sequence, state-machine, data-flow and entity diagrams, then built as a layered app (presentation, service, domain, validation) across 8 domain entities. Payments are validated before a simulated gateway authorizes them. Each defect was reproduced as a failing JUnit test before the fix.</p>
+            <div class="stats"><span><b>8</b>domain entities</span><span><b>4</b>layers</span></div>
+            <p class="stack">Java · JavaFX · Maven · JUnit · UML</p>
+          </li>
+          <li data-cat="systems">
+            <div class="row-head"><h3>Software Testing Coursework</h3><span class="meta">Software quality · Coursework</span></div>
+            <p class="body">Regression and mutation testing on a simulated ATM system in Java with JUnit and JaCoCo, using boundary value analysis and equivalence partitioning, plus Selenium WebDriver tests against a live retail site.</p>
+            <p class="stack">Java · JUnit · JaCoCo · Selenium</p>
           </li>
           <li data-cat="hardware">
             <div class="row-head"><h3>Firmware and RTL Design</h3><span class="meta">Embedded and digital design · 2023 – 2025</span></div>
@@ -470,7 +494,8 @@
             <div><dt>AI and ML</dt><dd>LLM agents and tool use, evaluation harnesses, retrieval (RAG), structured outputs, Claude and OpenAI APIs, PyTorch, scikit-learn</dd></div>
             <div><dt>Methods</dt><dd>Experiment design, confidence intervals, cross-validation, rank correlation, load testing, failure analysis</dd></div>
             <div><dt>Engineering</dt><dd>Python, TypeScript, SQL, C, C++, PostgreSQL, Databricks, Spark</dd></div>
-            <div><dt>Infrastructure</dt><dd>Docker, Kubernetes, AWS, GitHub Actions</dd></div>
+            <div><dt>Infrastructure</dt><dd>Docker, Kubernetes, AWS (EC2, S3, Lambda), Azure (AKS, Key Vault), Terraform (basic), GitHub Actions</dd></div>
+            <div><dt>Design and modelling</dt><dd>UML (use-case, class, sequence, state-machine, data-flow, entity diagrams), PlantUML, Lucidchart, Microsoft Visio</dd></div>
             <div><dt>Hardware</dt><dd>Chisel, SystemVerilog</dd></div>
           </dl>
         </div>
@@ -854,7 +879,7 @@
   filters.forEach((btn) => btn.addEventListener('click', () => {
     filters.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
     let n = 0;
-    projects.forEach((p) => { p.hidden = !(btn.dataset.f === 'all' || p.dataset.cat === btn.dataset.f); if (!p.hidden) n++; });
+    projects.forEach((p) => { p.hidden = !(btn.dataset.f === 'all' || p.dataset.cat.split(' ').includes(btn.dataset.f)); if (!p.hidden) n++; });
     count.textContent = n + (n === 1 ? ' project' : ' projects');
   }));
 
