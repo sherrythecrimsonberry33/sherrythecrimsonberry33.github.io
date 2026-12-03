@@ -100,6 +100,14 @@
   .intro-grid { max-width: 40rem; }
   .who { display: flex; align-items: center; gap: 0.875rem; }
   .avatar { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; outline: 1px solid var(--outline); outline-offset: -1px; flex: none; }
+
+  /* Easter egg: double-click the avatar */
+  .avatar { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  body > header, body > main, body > footer { transition: opacity 500ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 500ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  html.egg body > header, html.egg body > main, html.egg body > footer { opacity: 0.06; filter: blur(6px); transition-duration: 900ms; }
+  .egg-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; cursor: zoom-out; touch-action: none; transition: opacity 220ms ease-out; }
+  .egg-caption { position: fixed; left: 0; right: 0; z-index: 61; text-align: center; font: 400 0.75rem/1 var(--mono); letter-spacing: 0.04em; color: var(--ink-2); pointer-events: none; opacity: 0; translate: 0 6px; transition: opacity 600ms ease-out, translate 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .egg-caption.on { opacity: 1; translate: 0 0; }
   .who h1 { font-size: 1.0625rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
   .who p { font-size: 0.9375rem; color: var(--ink-3); line-height: 1.4; }
   .summary { margin-top: 1.75rem; font-size: clamp(1.1875rem, 2.2vw, 1.5rem); line-height: 1.45; letter-spacing: -0.012em; max-width: 38rem; text-wrap: pretty; }
@@ -882,6 +890,220 @@
     projects.forEach((p) => { p.hidden = !(btn.dataset.f === 'all' || p.dataset.cat.split(' ').includes(btn.dataset.f)); if (!p.hidden) n++; });
     count.textContent = n + (n === 1 ? ' project' : ' projects');
   }));
+
+  /* ---------- Easter egg: double-click the avatar ---------- */
+  // The avatar's pixels become particles on springs. They melt off the small photo, drift on a
+  // flow field, assemble into a large copy in the middle, then spring back home.
+  (() => {
+    const avatar = document.querySelector('.avatar');
+    const VS = `attribute vec4 a_p; attribute vec4 a_c; uniform vec2 u_res; uniform float u_dpr; uniform float u_alpha;
+      varying vec4 v_c; varying float v_s;
+      void main() {
+        vec2 c = a_p.xy / u_res * 2.0 - 1.0;
+        gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
+        gl_PointSize = max(1.0, a_p.z * u_dpr * mix(1.08, 0.8, a_p.w));
+        v_s = a_p.w;
+        v_c = vec4(a_c.rgb * a_c.a, a_c.a) * u_alpha;
+      }`;
+    // At rest a particle is a square, so the picture tiles cleanly; in flight it rounds into a soft droplet.
+    const FS = `precision mediump float; varying vec4 v_c; varying float v_s;
+      void main() {
+        float d = length(gl_PointCoord * 2.0 - 1.0);
+        float r = mix(1.5, 1.0, v_s);
+        gl_FragColor = v_c * (1.0 - smoothstep(r - 0.4 * v_s - 0.01, r, d));
+      }`;
+    const flow = (x, y, t) => (Math.sin(x * 0.011 + t * 1.3) + 0.6 * Math.sin(y * 0.019 - t * 0.9) + 0.4 * Math.sin((x + y) * 0.008 + t * 0.5)) * Math.PI;
+    let busy = false, lastTap = 0;
+
+    avatar.addEventListener('dblclick', (ev) => { ev.preventDefault(); getSelection().removeAllRanges(); play(); });
+    avatar.addEventListener('pointerup', (ev) => {
+      if (ev.pointerType !== 'touch') return;
+      if (ev.timeStamp - lastTap < 320) { lastTap = 0; play(); } else lastTap = ev.timeStamp;
+    });
+
+    function play() {
+      if (busy) return;
+      const N = innerWidth < 640 ? 88 : 120;
+      let img;
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = N;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(avatar, 0, 0, N, N);
+        img = x.getImageData(0, 0, N, N).data;
+      } catch (e) { return; } // pixels not readable, e.g. the page opened from disk
+      const cv = document.createElement('canvas');
+      cv.className = 'egg-canvas';
+      cv.setAttribute('aria-hidden', 'true');
+      const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
+      if (!gl) return;
+      busy = true;
+
+      const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+      const r = avatar.getBoundingClientRect();
+      const S = Math.min(W * 0.78, H * 0.6, 440), cx = W / 2, cy = H / 2 - 14;
+      const ax0 = r.left + r.width / 2, ay0 = r.top + r.height / 2;
+      const cs = r.width / N, cb = S / N;
+
+      // One particle per sampled pixel inside the circle.
+      const max = N * N;
+      const hx = new Float32Array(max), hy = new Float32Array(max), tx = new Float32Array(max), ty = new Float32Array(max);
+      const px = new Float32Array(max), py = new Float32Array(max), vx = new Float32Array(max), vy = new Float32Array(max);
+      const delay = new Float32Array(max), back = new Float32Array(max), kf = new Float32Array(max);
+      const col = new Uint8Array(max * 4);
+      let n = 0;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const u = (i + 0.5) / N - 0.5, v = (j + 0.5) / N - 0.5, d2 = u * u + v * v;
+        if (d2 > 0.25) continue;
+        const k = (j * N + i) * 4;
+        col.set([img[k], img[k + 1], img[k + 2], 255], n * 4);
+        hx[n] = px[n] = ax0 + u * r.width; hy[n] = py[n] = ay0 + v * r.height;
+        tx[n] = cx + u * S; ty[n] = cy + v * S;
+        vx[n] = (Math.random() - 0.5) * 60; vy[n] = (Math.random() - 0.5) * 60;
+        delay[n] = 0.3 + Math.sqrt(d2) * 1.1 + Math.random() * 0.3; // centre first, rim last
+        back[n] = Math.random() * 0.12;
+        kf[n] = 0.8 + Math.random() * 0.4;
+        n++;
+      }
+
+      // GL setup
+      const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+      const buf = new Float32Array(n * 4);
+      const pb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+      gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW);
+      const aP = gl.getAttribLocation(prog, 'a_p');
+      gl.enableVertexAttribArray(aP);
+      gl.vertexAttribPointer(aP, 4, gl.FLOAT, false, 0, 0);
+      const cb2 = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cb2);
+      gl.bufferData(gl.ARRAY_BUFFER, col.subarray(0, n * 4), gl.STATIC_DRAW);
+      const aC = gl.getAttribLocation(prog, 'a_c');
+      gl.enableVertexAttribArray(aC);
+      gl.vertexAttribPointer(aC, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+      const uAlpha = gl.getUniformLocation(prog, 'u_alpha');
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(gl.getUniformLocation(prog, 'u_res'), W, H);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_dpr'), dpr);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+      const caption = document.createElement('p');
+      caption.className = 'egg-caption';
+      caption.setAttribute('aria-hidden', 'true');
+      caption.textContent = 'Same person. More pixels.';
+      caption.style.top = cy + S / 2 + 22 + 'px';
+      document.body.append(cv, caption);
+      avatar.style.transition = 'opacity 120ms ease-out';
+      avatar.style.opacity = '0';
+      root.classList.add('egg');
+
+      let phase = 'in', t0 = performance.now(), last = t0, T = 0, tOut = 0, raf = 0, mx = -1e4, my = -1e4;
+      const HOLD_AT = reduceMotion ? 0.5 : 2.9, AUTO_OUT = HOLD_AT + 2.6;
+
+      function dismiss() {
+        if (phase === 'out' || phase === 'done') return;
+        phase = 'out'; tOut = T;
+        root.classList.remove('egg');
+        caption.classList.remove('on');
+      }
+      function finish() {
+        if (phase === 'done') return;
+        phase = 'done';
+        cancelAnimationFrame(raf);
+        root.classList.remove('egg');
+        avatar.style.opacity = '';
+        cv.style.opacity = '0';
+        caption.remove();
+        removeEventListener('keydown', onKey, true);
+        removeEventListener('resize', finish);
+        setTimeout(() => {
+          const lose = gl.getExtension('WEBGL_lose_context');
+          if (lose) lose.loseContext();
+          cv.remove();
+          avatar.style.transition = '';
+          busy = false;
+        }, 240);
+      }
+      const onKey = (ev) => { if (ev.key !== 'Shift' && ev.key !== 'Control' && ev.key !== 'Alt' && ev.key !== 'Meta') { ev.preventDefault(); dismiss(); } };
+      addEventListener('keydown', onKey, true);
+      addEventListener('resize', finish);
+      cv.addEventListener('pointerdown', dismiss);
+      cv.addEventListener('wheel', (ev) => { ev.preventDefault(); dismiss(); }, { passive: false });
+      cv.addEventListener('pointermove', (ev) => { mx = ev.clientX; my = ev.clientY; });
+      cv.addEventListener('pointerleave', () => { mx = my = -1e4; });
+
+      function frame(now) {
+        const dt = Math.min(1 / 30, (now - last) / 1000);
+        last = now;
+        T = (now - t0) / 1000;
+        if (phase === 'in' && T > HOLD_AT - 0.6) caption.classList.add('on');
+        if (phase === 'in' && T > HOLD_AT) phase = 'hold';
+        if (phase === 'hold' && T > AUTO_OUT) dismiss();
+        const out = phase === 'out', tt = out ? T - tOut : T;
+        let alpha = 1, err = 0;
+
+        if (reduceMotion) {
+          // No flight: the large copy fades in, waits, and fades out.
+          const at = out ? 1 - Math.min(1, tt / 0.3) : Math.min(1, T / 0.3);
+          for (let i = 0; i < n; i++) { px[i] = tx[i]; py[i] = ty[i]; vx[i] = vy[i] = 0; }
+          alpha = at;
+          if (out && tt > 0.3) { finish(); return; }
+        } else {
+          const R = 64;
+          for (let i = 0; i < n; i++) {
+            let ax, ay;
+            const x = px[i], y = py[i];
+            if (out) {
+              if (tt < back[i]) { ax = -vx[i] * 4; ay = -vy[i] * 4; }
+              else {
+                const k = 170 * kf[i], c = 2 * 0.8 * Math.sqrt(k);
+                ax = k * (hx[i] - x) - c * vx[i]; ay = k * (hy[i] - y) - c * vy[i];
+              }
+            } else if (T < delay[i]) {
+              // Melting: the photo goes liquid, swirls on the flow field and starts to drip.
+              const a = flow(x, y, T);
+              ax = Math.cos(a) * 260 - vx[i] * 1.2; ay = Math.sin(a) * 260 + 180 - vy[i] * 1.2;
+            } else {
+              const k = 40 * kf[i], c = 2 * 0.62 * Math.sqrt(k);
+              const dx = tx[i] - x, dy = ty[i] - y, swirl = Math.min(1, Math.hypot(dx, dy) / S);
+              const a = flow(x, y, T);
+              ax = k * dx - c * vx[i] + Math.cos(a) * 160 * swirl;
+              ay = k * dy - c * vy[i] + Math.sin(a) * 160 * swirl;
+              // The cursor parts the pixels like a finger through water; springs close the gap again.
+              const ex = x - mx, ey = y - my, d = Math.hypot(ex, ey);
+              if (d < R && d > 0.01) { const f = (1 - d / R) ** 2 * 6000 / d; ax += ex * f; ay += ey * f; }
+            }
+            vx[i] += ax * dt; vy[i] += ay * dt;
+            px[i] += vx[i] * dt; py[i] += vy[i] * dt;
+            if (out) err = Math.max(err, Math.abs(px[i] - hx[i]) + Math.abs(py[i] - hy[i]));
+          }
+          if (out && ((tt > 0.4 && err < 0.8) || tt > 1.8)) { finish(); return; }
+        }
+
+        for (let i = 0, o = 0; i < n; i++, o += 4) {
+          const dH = Math.hypot(px[i] - hx[i], py[i] - hy[i]), dT = Math.hypot(px[i] - tx[i], py[i] - ty[i]);
+          buf[o] = px[i]; buf[o + 1] = py[i];
+          buf[o + 2] = cs + (cb - cs) * (dH / (dH + dT + 1e-3));
+          buf[o + 3] = Math.min(1, Math.hypot(vx[i], vy[i]) / 500);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf);
+        gl.uniform1f(uAlpha, alpha);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArrays(gl.POINTS, 0, n);
+        raf = requestAnimationFrame(frame);
+      }
+      raf = requestAnimationFrame(frame);
+    }
+  })();
 
   document.getElementById('yr').textContent = new Date().getFullYear();
 </script>
